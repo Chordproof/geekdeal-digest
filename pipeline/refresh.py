@@ -42,7 +42,11 @@ def _slug_do_produto(deal):
     slug, loja = deal["slug"], deal["retailer_slug"]
     prefixo = loja + "-"
     if slug.startswith(prefixo):
-        return slug[len(prefixo):]
+        slug = slug[len(prefixo):]
+    # A Epic entra como "epic-free-payday-3", mas o slug real na loja e'
+    # "payday-3". Sem tirar o "free-", a busca da capa erra o alvo.
+    if loja == "epic" and slug.startswith("free-"):
+        slug = slug[len("free-"):]
     return slug
 
 
@@ -80,9 +84,7 @@ def _produto(deal):
         titulo = deal.get("title") or ""
         derivado = re.sub(r"[^a-z0-9]+", "_", titulo.lower()).strip("_")
         return {"slug": derivado} if derivado else None
-    if loja in ("fanatical", "humble"):
-        return {"slug": _slug_do_produto(deal)}
-    if loja == "epic":
+    if loja in ("fanatical", "humble", "epic"):
         return {"slug": _slug_do_produto(deal)}
     return None
 
@@ -128,7 +130,7 @@ def verificar(deal, aplicar=True):
         return saida
 
     # Jogo gratuito (Epic) nao tem desconto a comparar: pct sai 0 e a oferta
-    # seria retirada pelo piso. O preco zero e' a oferta.
+    # seria retirada pelo piso de 15%. O preco zero E' a oferta.
     if preco <= 0.009:
         saida.update(acao="manter", motivo="jogo gratuito")
         if aplicar:
