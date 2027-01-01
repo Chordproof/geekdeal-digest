@@ -104,8 +104,13 @@ def fetch(limit=60, min_discount=50.0):
             vistos.add(item["appid"])
 
             url = "https://store.steampowered.com/app/%s/" % item["appid"]
+            # Imagem do jogo direto no CDN da Valve, montada do appid que ja
+            # temos. Nao custa chamada extra e nao expira.
+            imagem = ("https://cdn.cloudflare.steamstatic.com/steam/apps/%s/header.jpg"
+                      % item["appid"])
             saida.append({
                 "title": item["title"],
+                "image_url": imagem,
                 "store_slug": "steam",
                 "store_product_slug": None,
                 "appid": item["appid"],

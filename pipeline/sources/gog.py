@@ -1,13 +1,3 @@
-"""GOG - descoberta pela catalog API oficial.
-
-A API ja devolve tudo o que precisamos numa paginacao so:
-  finalMoney.amount  -> preco atual
-  baseMoney.amount   -> preco cheio
-  slug               -> identificador do jogo na loja
-
-Pedimos ordenado por desconto decrescente, que e' o piso editorial da casa.
-Nenhum dado passa por terceiro.
-"""
 from __future__ import annotations
 
 import json
@@ -63,6 +53,9 @@ def fetch(limit=60, min_discount=50.0):
 
             slug = p.get("slug")
             titulo = (p.get("title") or "").strip()
+            # coverVertical ja vem na mesma resposta, em 600x800. Sem ela o card
+            # do site e' uma caixa vazia.
+            capa = p.get("coverVertical") or p.get("coverHorizontal") or None
             if not slug or not titulo or cheio <= preco or preco <= 0:
                 continue
 
@@ -75,6 +68,7 @@ def fetch(limit=60, min_discount=50.0):
 
             saida.append({
                 "title": titulo,
+                "image_url": capa,
                 "store_slug": "gog",
                 "store_product_slug": slug,
                 "product_url": "https://www.gog.com/en/game/%s" % slug,
