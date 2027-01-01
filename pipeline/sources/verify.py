@@ -231,6 +231,56 @@ def humble(slug):
     return None, None, "unknown", url
 
 
+# ---------- capa por loja (para oferta que ja esta no ar) ----------
+
+def capa_steam(appid):
+    """CDN da Valve: URL montada do appid, sem requisicao."""
+    if not appid:
+        return None
+    return "https://cdn.cloudflare.steamstatic.com/steam/apps/%s/header.jpg" % appid
+
+
+def capa_gog(slug):
+    """coverVertical da catalog API. JSON, sem navegador."""
+    q = urllib.parse.quote("like:" + slug.replace("_", " "))
+    api = ("https://catalog.gog.com/v1/catalog?limit=10&query=%s"
+           "&countryCode=US&locale=en-US&currencyCode=USD" % q)
+    try:
+        d = _http_json(api)
+    except Exception:
+        return None
+    for p in d.get("products", []):
+        if p.get("slug") == slug:
+            return p.get("coverVertical") or p.get("coverHorizontal") or None
+    return None
+
+
+def capa(store_slug, produto):
+    """Capa de uma oferta que ja esta publicada e nao tem imagem.
+
+    Caminho barato por loja: nenhuma delas abre navegador aqui. A da Epic e' a
+    excecao conhecida (a pagina devolve 403 para requisicao simples), entao ela
+    vem da API de jogos gratuitos, que declara keyImages na mesma resposta do
+    preco.
+    """
+    if store_slug == "steam":
+        return capa_steam(produto.get("appid"))
+    if store_slug == "gog":
+        return capa_gog(produto.get("slug"))
+    if store_slug == "fanatical":
+        return fanatical_capa(produto.get("slug"))
+    if store_slug == "epic":
+        try:
+            from sources import epic_free
+            alvo = (produto.get("slug") or "").lower()
+            for item in epic_free.fetch():
+                if not alvo or alvo in item["product_url"].lower():
+                    return item.get("image_url")
+        except Exception:
+            return None
+    return None
+
+
 # ---------- despacho ----------
 
 def check(store_slug, produto):
