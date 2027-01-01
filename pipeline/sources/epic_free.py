@@ -43,11 +43,19 @@ def fetch():
 
         url = "https://store.epicgames.com/en-US/p/" + slug
 
+        # Capa: a Epic declara keyImages na mesma resposta, sem requisicao extra.
+        capa = None
+        for im in el.get("keyImages") or []:
+            if im.get("type") in ("OfferImageWide", "DieselStoreFrontWide", "Thumbnail"):
+                capa = im.get("url")
+                break
+
         # A Epic entrega o jogo gratuito com preco zero de verdade. O 0.01 que
         # estava aqui era so um jeito de driblar a coluna numeric que nao aceita
         # nulo; o efeito era o site anunciar "$0.01" num jogo de graca.
         yield {
             "title": title,
+            "image_url": capa,
             "store_slug": "epic",
             "product_url": url,
             "offer_price": 0.0,

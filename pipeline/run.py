@@ -6,7 +6,7 @@ import publish
 from affiliate import affiliate_meta
 from config import RETAILERS, RETAILER_BY_SLUG, MAX_OFFERS_PER_RUN, CATEGORY_KEYWORDS
 from score import score
-from sources import epic_free, rss
+from sources import epic_free, rss, steam_rank
 from sources import gog as f_gog
 from sources import steam as f_steam
 from sources import fanatical as f_fanatical
@@ -36,7 +36,7 @@ def _retailer_id(slug):
     return None
 
 
-def _process_deal(row, seen, raw, approved, rejected):
+def _process_deal(row, seen, raw, approved, rejected, rank=None):
     slug = publish.slugify(row["store_slug"] + "-" + row["title"])
     if slug in seen:
         return
@@ -61,6 +61,7 @@ def _process_deal(row, seen, raw, approved, rejected):
         metacritic=row.get("metacritic"),
         affiliate_url=aff_url,
         source_url=row.get("source_url", ""),
+        image_url=row.get("image_url"),
     )
 
     ok, reasons = gates.evaluate(c)
@@ -68,6 +69,9 @@ def _process_deal(row, seen, raw, approved, rejected):
 
     if ok:
         c.score = score(c)
+        # Demanda real: quantas pessoas estao jogando/comprando o jogo agora.
+        # Guardado no proprio candidato para o publish gravar na coluna.
+        c.demand_score = steam_rank.score(rank or {}, row.get("appid"))
         approved.append((c, slug))
     else:
         rejected.append((c, reasons))
@@ -78,6 +82,16 @@ def main():
     print("[run] inicio " + started.isoformat())
     publish.ensure_retailers(RETAILERS)
 
+    # Sinal de procura, medido pela propria Valve: quem tem gente jogando agora.
+    # Sem isso o site ordena so por porcentagem de desconto e o visitante ve
+    # primeiro o jogo de $2 esquecido, nao o Cyberpunk com -70%.
+    try:
+        rank = steam_rank.coletar()
+        steam_rank.gravar(rank)
+    except Exception as exc:
+        rank = steam_rank.carregar()
+        print("[run] sinal de procura falhou, usando o ultimo salvo: %s" % exc)
+
     raw, approved, rejected = [], [], []
     seen = set()
 
@@ -87,7 +101,7 @@ def main():
             ofertas = modulo.fetch(limit=40, min_discount=50)
             print("[run] %s: %d ofertas" % (nome, len(ofertas)))
             for row in ofertas:
-                _process_deal(row, seen, raw, approved, rejected)
+                _process_deal(row, seen, raw, approved, rejected, rank)
         except Exception as exc:
             print("[run] %s falhou: %s" % (nome, exc))
 
@@ -106,6 +120,7 @@ def main():
                 reference_price=0.0, currency="USD", market="US",
                 category="games", item_condition="new",
                 affiliate_url=None, source_url=row["source_url"],
+                image_url=row.get("image_url"),
             )
             c.score = 95.0
             raw.append(dict(row, approved=True, reasons=["free_game"]))
