@@ -20,6 +20,6 @@
 window.GD_CONFIG = {
   siteName: 'GeekDeal',
   newsletterEndpoint: '',
-  analyticsEndpoint: '',
+  analyticsEndpoint: 'https://geekdealdigest.com/collect',
   localEndpoint: 'http://localhost:8787/subscribe'
 };
