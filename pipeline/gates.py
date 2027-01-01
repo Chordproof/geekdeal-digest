@@ -17,6 +17,7 @@ class Candidate:
     metacritic: int | None = None
     affiliate_url: str | None = None
     source_url: str = ""
+    image_url: str | None = None
 
 def discount_pct(ref, offer):
     if not ref or ref <= 0:
