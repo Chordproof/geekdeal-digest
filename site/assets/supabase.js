@@ -92,6 +92,9 @@ function getStats() {
 
 function formatPrice(value, currency) {
   if (value === null || value === undefined || isNaN(value)) return "—";
+  // Zero e' preco, nao ausencia de preco: a Epic distribui jogos gratis.
+  // Sem isto o card mostrava "$0.00" e ninguem clica nisso.
+  if (Number(value) === 0) return "Free";
   try {
     return new Intl.NumberFormat("en-US", {
       style: "currency",
