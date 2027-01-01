@@ -1,0 +1,42 @@
+
+/* ---------- Most wanted (sinal de procura) ---------- */
+
+.wanted-section{margin:2.5rem 0}
+.section-sub{margin:.35rem 0 1rem;color:var(--muted);font-size:.92rem;max-width:60ch}
+.wanted-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:.85rem}
+
+.wanted-card{
+  display:flex;gap:.75rem;align-items:center;
+  padding:.6rem;border:1px solid var(--line);border-radius:var(--radius);
+  background:var(--surface);text-decoration:none;color:inherit;
+  transition:border-color .15s ease, transform .15s ease;
+}
+.wanted-card:hover{border-color:var(--accent);transform:translateY(-1px);text-decoration:none}
+.wanted-card img{
+  width:78px;height:78px;object-fit:cover;border-radius:8px;flex:0 0 78px;
+  background:var(--surface-2);
+}
+.wanted-body{display:flex;flex-direction:column;gap:.15rem;min-width:0}
+.wanted-title{
+  font-size:.93rem;line-height:1.25;font-weight:650;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
+}
+.wanted-prices{display:flex;align-items:baseline;gap:.4rem;margin-top:.1rem}
+.wanted-price{font-weight:700;font-size:.95rem}
+.wanted-discount{
+  font-size:.76rem;font-weight:700;color:var(--good,#1a7f37);
+  background:rgba(26,127,55,.1);padding:.1rem .35rem;border-radius:5px;
+}
+.wanted-store{font-size:.78rem;color:var(--muted)}
+
+/* Selo de jogo procurado, no card normal */
+.deal-badge-hot{
+  background:rgba(255,138,0,.14);color:#b25e00;border-color:rgba(255,138,0,.35);
+  font-weight:700;
+}
+
+/* Card sem imagem nao pode virar buraco */
+.deal-image-empty{
+  background:linear-gradient(135deg,var(--surface-2),var(--line));
+  display:flex;align-items:center;justify-content:center;
+}
