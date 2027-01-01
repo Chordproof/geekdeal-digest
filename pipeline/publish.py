@@ -1,6 +1,7 @@
 from __future__ import annotations
 import json
 import re
+import urllib.error
 import urllib.request
 from datetime import datetime, timezone
 from config import SUPABASE_URL, SERVICE_KEY, MAX_SUMMARY_LEN
@@ -60,6 +61,8 @@ def upsert_deal(c, retailer_id, slug):
         "category": c.category,
         "item_condition": c.item_condition,
         "product_url": c.product_url,
+        "image_url": getattr(c, "image_url", None) or None,
+        "demand_score": getattr(c, "demand_score", None),
         "affiliate_url": c.affiliate_url,
         "affiliate_program": ("affiliate" if c.affiliate_url else None),
         "price_was": round(base, 2) if base else None,
@@ -67,7 +70,19 @@ def upsert_deal(c, retailer_id, slug):
         "status": "published",
         "published_at": datetime.now(timezone.utc).isoformat(),
     }
-    result = _req("POST", "deals", [payload], "?on_conflict=slug")
+    try:
+        result = _req("POST", "deals", [payload], "?on_conflict=slug")
+    except urllib.error.HTTPError as exc:
+        # Coluna nova que o banco ainda nao tem nao pode derrubar a coleta
+        # inteira. Vale para demand_score (sinal de procura) e image_url.
+        corpo = exc.read().decode("utf-8", "replace") if exc.fp else ""
+        if exc.code != 400 or "does not exist" not in corpo:
+            raise
+        print("[publish] coluna ausente no banco, gravando sem ela: "
+              + corpo[:160])
+        for opcional in ("demand_score", "image_url"):
+            payload.pop(opcional, None)
+        result = _req("POST", "deals", [payload], "?on_conflict=slug")
     if isinstance(result, list) and result:
         return result[0].get("id")
     return None
