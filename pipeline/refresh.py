@@ -12,6 +12,8 @@ O que faz, para cada oferta publicada:
   5. retira a oferta se a pagina morreu, se o preco subiu ao ponto de o
      desconto cair abaixo do piso, ou se ficou mais de MAX_IDADE_HORAS sem
      uma verificacao confiavel
+  6. preenche o sinal de procura (demand_score) das ofertas que ja estavam
+     no ar antes da coluna existir
 
 Regra editorial: e' melhor publicar menos ofertas do que publicar um preco
 errado. Oferta que nao pode ser verificada sai do ar.
@@ -28,7 +30,7 @@ from datetime import datetime, timezone
 
 import publish
 from config import MIN_DISCOUNT_PCT
-from sources import verify
+from sources import steam_rank, verify
 
 # Quantas horas uma oferta pode ficar sem reverificacao antes de ser retirada.
 # 48h e' o limite em que o proprio site ja mostra o marcador vermelho.
@@ -59,6 +61,8 @@ def _horas_desde(iso):
 
 def _appid(deal):
     m = re.search(r"/apps/(\d+)/", deal.get("image_url") or "")
+    if not m:
+        m = re.search(r"steampowered\.com/app/(\d+)", deal.get("product_url") or "")
     return m.group(1) if m else None
 
 
@@ -175,6 +179,27 @@ def main():
     deals = sorted(deals, key=_idade, reverse=True)
     print("[refresh] %d ofertas publicadas para reverificar (mais antigas primeiro)"
           % len(deals))
+
+    # Sinal de procura para o catalogo que JA esta no ar. A coleta so grava
+    # demanda nas ofertas que ela mesma insere ou atualiza; sem este passo as
+    # ofertas antigas nunca entrariam em "Most wanted".
+    try:
+        rank = steam_rank.coletar()
+        atualizadas = 0
+        if aplicar:
+            for d in deals:
+                valor = steam_rank.score(rank, _appid(d))
+                if valor is None or valor == d.get("demand_score"):
+                    continue
+                try:
+                    publish.atualizar_deal(d["id"], {"demand_score": valor})
+                    atualizadas += 1
+                except Exception:
+                    pass
+        print("[refresh] sinal de procura: %d jogos no ranking, %d ofertas atualizadas"
+              % (len(rank), atualizadas))
+    except Exception as exc:
+        print("[refresh] sinal de procura falhou: %s" % exc)
 
     contagem = {"manter": 0, "atualizar": 0, "retirar": 0}
     for i, d in enumerate(deals, 1):
