@@ -79,13 +79,13 @@
       media +
       '<div class="deal-body">' +
         '<span class="deal-store">' + esc(d.store) + ' · ' + esc(d.condition) + '</span>' +
-        '<h3 class="deal-title"><a href="' + esc(d.url) + '" rel="nofollow sponsored noopener" target="_blank">' +
+        '<h3 class="deal-title"><a href="' + esc(d.url) + '" rel="nofollow noopener" target="_blank">' +
           esc(d.title) + '</a></h3>' +
         price + coupon +
-        '<a class="deal-cta" href="' + esc(d.url) + '" rel="nofollow sponsored noopener" target="_blank" data-deal-id="' + esc(d.id) + '" data-store="' + esc(d.store) + '">' +
+        '<a class="deal-cta" href="' + esc(d.url) + '" rel="nofollow noopener" target="_blank" data-deal-id="' + esc(d.id) + '" data-store="' + esc(d.store) + '">' +
           'View deal at ' + esc(d.store) + ' →</a>' +
         '<div class="deal-foot">' +
-          '<span class="disclosure-inline">Affiliate link — we may earn a commission.</span>' +
+          '<span class="disclosure-inline">Direct store link — no commission earned.</span>' +
           '<button class="report" data-report="' + esc(d.id) + '">Report outdated</button>' +
         '</div>' +
       '</div>' +
