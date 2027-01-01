@@ -6,7 +6,20 @@ import publish
 from affiliate import affiliate_meta
 from config import RETAILERS, RETAILER_BY_SLUG, MAX_OFFERS_PER_RUN, CATEGORY_KEYWORDS
 from score import score
-from sources import cheapshark, epic_free, rss
+from sources import epic_free, rss
+from sources import gog as f_gog
+from sources import steam as f_steam
+from sources import fanatical as f_fanatical
+
+# Fontes de descoberta. Nenhuma e' agregador: todas sao a propria loja.
+# O cheapshark foi removido: ele mandava o visitante para cheapshark.com/redirect
+# e entregava preco que ninguem reconferia. Foi a fonte dos 19 precos errados.
+FONTES = (
+    ("gog", f_gog),
+    ("steam", f_steam),
+    ("fanatical", f_fanatical),
+)
+
 
 def categorize(title):
     low = title.lower()
@@ -15,11 +28,13 @@ def categorize(title):
             return category
     return "other"
 
+
 def _retailer_id(slug):
     rows = publish._req("GET", "retailers", params="?slug=eq." + slug + "&select=id")
     if isinstance(rows, list) and rows:
         return rows[0]["id"]
     return None
+
 
 def _process_deal(row, seen, raw, approved, rejected):
     slug = publish.slugify(row["store_slug"] + "-" + row["title"])
@@ -57,6 +72,7 @@ def _process_deal(row, seen, raw, approved, rejected):
     else:
         rejected.append((c, reasons))
 
+
 def main():
     started = datetime.now(timezone.utc)
     print("[run] inicio " + started.isoformat())
@@ -65,14 +81,17 @@ def main():
     raw, approved, rejected = [], [], []
     seen = set()
 
-    # Fonte 1 - CheapShark (ofertas com desconto)
-    try:
-        for row in cheapshark.fetch(limit=60, min_discount=50):
-            _process_deal(row, seen, raw, approved, rejected)
-    except Exception as exc:
-        print("[run] cheapshark falhou: " + str(exc))
+    # Fontes 1-3: as proprias lojas (GOG, Steam, Fanatical)
+    for nome, modulo in FONTES:
+        try:
+            ofertas = modulo.fetch(limit=40, min_discount=50)
+            print("[run] %s: %d ofertas" % (nome, len(ofertas)))
+            for row in ofertas:
+                _process_deal(row, seen, raw, approved, rejected)
+        except Exception as exc:
+            print("[run] %s falhou: %s" % (nome, exc))
 
-    # Fonte 2 - Epic jogos gratis
+    # Fonte 4 - Epic jogos gratis
     try:
         for row in epic_free.fetch():
             slug = publish.slugify("epic-free-" + row["title"])
@@ -92,7 +111,7 @@ def main():
     except Exception as exc:
         print("[run] epic falhou: " + str(exc))
 
-    # Fonte 3 - RSS (log apenas, sem gravacao)
+    # RSS: log apenas, sem gravacao
     for feed_key in ("gog", "xbox_wire", "playstation_blog"):
         try:
             for item in rss.fetch(feed_key, limit=5):
@@ -124,6 +143,7 @@ def main():
           + " aprovados, " + str(written) + " publicados")
     print("[run] auditoria: " + str(audit_path))
     return 0
+
 
 if __name__ == "__main__":
     raise SystemExit(main())
