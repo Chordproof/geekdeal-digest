@@ -91,7 +91,9 @@ def main():
         except Exception as exc:
             print("[run] %s falhou: %s" % (nome, exc))
 
-    # Fonte 4 - Epic jogos gratis
+    # Fonte 4 - Epic jogos gratis. O preco e' zero de verdade: a Epic entrega o
+    # jogo sem custo. Antes daqui saia 0.01, um marcador que driblava a coluna
+    # numeric e fazia o card do site anunciar "$0.01" num jogo gratuito.
     try:
         for row in epic_free.fetch():
             slug = publish.slugify("epic-free-" + row["title"])
@@ -100,7 +102,7 @@ def main():
             seen.add(slug)
             c = gates.Candidate(
                 title=row["title"], store_slug="epic",
-                product_url=row["product_url"], offer_price=0.01,
+                product_url=row["product_url"], offer_price=0.0,
                 reference_price=0.0, currency="USD", market="US",
                 category="games", item_condition="new",
                 affiliate_url=None, source_url=row["source_url"],
