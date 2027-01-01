@@ -1,24 +1,3 @@
-"""Fanatical - descoberta pela propria loja, sem agregador.
-
-A Fanatical nao publica catalogo com preco em JSON: o preco so existe depois que
-o React renderiza a pagina do jogo. Entao a descoberta funciona em duas etapas:
-
-  1. DESCOBRIR QUAIS JOGOS EXISTEM
-     O sitemap oficial (sitemaps-products-en.xml) lista todos os jogos da loja,
-     um por URL /en/game/<slug>. E a fonte mais completa que a loja publica.
-
-  2. LER O PRECO DE CADA UM
-     Pelo sources/verify.py, que abre a pagina no Chromium e le o bloco
-     "$1.59 | $19.99 | -92%".
-
-Como varrer 11 mil jogos por rodada e' inviavel (cada leitura custa ~2s), a
-varredura e' ROTATIVA: o estado de onde parou fica em
-pipeline/state/fanatical_cursor.json, que o workflow devolve ao repositorio.
-Cada rodada visita um bloco novo; com o cron de 6h, a loja inteira e' coberta em
-alguns dias e o catalogo continua crescendo sozinho.
-
-Nada aqui toca cheapshark.com. Nem na descoberta, nem no preco, nem no link.
-"""
 from __future__ import annotations
 
 import datetime
@@ -37,8 +16,6 @@ SITEMAP = "https://www.fanatical.com/sitemaps-products-en.xml"
 CURSOR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
                       "state", "fanatical_cursor.json")
 
-# Quantos jogos visitar por rodada. 120 x ~2s = ~4 min, folgado no limite do
-# Actions e suficiente para renovar o catalogo.
 LOTE = 120
 
 
@@ -118,8 +95,15 @@ def fetch(limit=60, min_discount=50.0, lote=None):
         if desconto < min_discount:
             continue
 
+        imagem = None
+        try:
+            imagem = verify.fanatical_capa(slug)
+        except Exception:
+            pass
+
         saida.append({
             "title": slug.replace("-", " ").title(),
+            "image_url": imagem,
             "store_slug": "fanatical",
             "store_product_slug": slug,
             "product_url": url,
