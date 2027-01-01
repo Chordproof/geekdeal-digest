@@ -31,6 +31,15 @@ def ensure_retailers(retailers):
     _req("POST", "retailers", payload, "?on_conflict=slug")
     print("[publish] " + str(len(payload)) + " retailers garantidos")
 
+def _e_gratuito(c):
+    # O 0.01 da Epic era um marcador para "preco zero" que a coluna numeric nao
+    # aceitava. O efeito no site era anunciar "$0.01" num jogo gratuito. Agora
+    # zero e zero, e o front (formatPrice) mostra "Free" quando o preco e zero.
+    try:
+        return c.offer_price is not None and float(c.offer_price) <= 0.009
+    except (TypeError, ValueError):
+        return False
+
 def upsert_deal(c, retailer_id, slug):
     # price_was e discount_pct sao DERIVADOS do preco de lista que a loja
     # informou. Sem gravar os dois, a oferta entra no ar com o desconto que
@@ -69,7 +78,7 @@ def record_price_check(deal_id, c):
         "market": c.market,
         "currency": c.currency,
         "price_kind": "offer_price",
-        "price": round(c.offer_price, 2),
+        "price": 0.0 if _e_gratuito(c) else round(c.offer_price, 2),
         "availability": "in_stock",
         "source_url": c.source_url or c.product_url,
         "checked_at": datetime.now(timezone.utc).isoformat(),
