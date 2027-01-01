@@ -90,7 +90,7 @@
           '</div>' +
           historyRow(d) +
           '<div class="g-actions">' +
-            '<a class="deal-cta" href="' + esc(d.url) + '" target="_blank" rel="nofollow sponsored noopener" data-deal-id="' + esc(d.id) + '" data-store="' + esc(d.store) + '">See deal →</a>' +
+            '<a class="deal-cta" href="' + esc(d.url) + '" target="_blank" rel="nofollow noopener" data-deal-id="' + esc(d.id) + '" data-store="' + esc(d.store) + '">See deal →</a>' +
             article +
           '</div>' +
           '<div class="deal-foot"><span>' + (d.affiliateTagged ? 'Affiliate link' : 'Direct store link') + ' · price may change</span></div>' +
