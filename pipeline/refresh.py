@@ -10,7 +10,8 @@ O que faz, para cada oferta publicada:
   3. grava um novo deal_price_check (append-only, o historico fica)
   4. recalcula o desconto real contra o preco de lista da loja
   5. retira a oferta se a pagina morreu, se o preco subiu ao ponto de o
-     desconto cair abaixo do piso, ou se nao for possivel verificar nada
+     desconto cair abaixo do piso, ou se ficou mais de MAX_IDADE_HORAS sem
+     uma verificacao confiavel
 
 Regra editorial: e' melhor publicar menos ofertas do que publicar um preco
 errado. Oferta que nao pode ser verificada sai do ar.
@@ -41,6 +42,19 @@ def _slug_do_produto(deal):
     if slug.startswith(prefixo):
         return slug[len(prefixo):]
     return slug
+
+
+def _horas_desde(iso):
+    """Horas desde um timestamp ISO, ou None se nao der para ler."""
+    if not iso:
+        return None
+    try:
+        t = datetime.fromisoformat(str(iso).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if t.tzinfo is None:
+        t = t.replace(tzinfo=timezone.utc)
+    return (datetime.now(timezone.utc) - t).total_seconds() / 3600.0
 
 
 def _appid(deal):
@@ -95,6 +109,17 @@ def verificar(deal, aplicar=True):
     base = cheio or float(deal.get("price_was") or 0)
     pct = round((1 - preco / base) * 100) if base else 0
     saida["desconto_real"] = pct
+
+    # Oferta que ficou horas sem poder ser verificada nao pode continuar no ar
+    # com o preco velho. MAX_IDADE_HORAS era declarado e nunca usado.
+    idade = _horas_desde(deal.get("verified_at") or deal.get("updated_at"))
+    if idade is not None and idade > MAX_IDADE_HORAS:
+        saida.update(acao="retirar",
+                     motivo="sem verificacao confiavel ha %dh (limite %dh)"
+                            % (int(idade), MAX_IDADE_HORAS))
+        if aplicar:
+            publish.record_price_check_deal(deal["id"], loja, preco, disp, url)
+        return saida
 
     if pct < MIN_DISCOUNT_PCT:
         saida.update(acao="retirar",
