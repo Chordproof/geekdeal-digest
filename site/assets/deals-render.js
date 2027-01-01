@@ -79,7 +79,7 @@ function renderDealCard(deal) {
     </div>
     <div class="deal-card-bottom">
       ${linkLabel}
-      <a class="deal-cta" href="${g.escapeHtml(href)}" target="_blank" rel="nofollow sponsored noopener">See deal</a>
+      <a class="deal-cta" href="${g.escapeHtml(href)}" target="_blank" rel="nofollow noopener">See deal</a>
     </div>
   </article>`;
 }
@@ -125,7 +125,7 @@ function renderFeaturedCard(deal) {
           ${discount}
         </div>
         <div class="featured-meta"><span class="${stampClass}">${stamp}</span></div>
-        <a class="featured-cta" href="${g.escapeHtml(href)}" target="_blank" rel="nofollow sponsored noopener">See this deal →</a>
+        <a class="featured-cta" href="${g.escapeHtml(href)}" target="_blank" rel="nofollow noopener">See this deal →</a>
       </div>
     </div>
   </article>`;
