@@ -27,7 +27,7 @@ function sbFetch(path, params = {}) {
     });
 }
 
-// Lista de ofertas. sort aceita: discount_desc | price_asc | verified_desc | score
+// Lista de ofertas. sort aceita: discount_desc | price_asc | verified_desc | score | wanted
 function getDeals(opts) {
   opts = opts || {};
 
@@ -44,7 +44,9 @@ function getDeals(opts) {
     discount_desc: "discount_pct.desc.nullslast",
     price_asc: "price.asc.nullslast",
     verified_desc: "verified_at.desc.nullslast",
-    score: "discount_pct.desc.nullslast"
+    score: "discount_pct.desc.nullslast",
+    // "Most wanted": o que tem gente jogando agora, medido pela Valve.
+    wanted: "demand_score.desc.nullslast,discount_pct.desc.nullslast"
   };
 
   params.order = sortMap[opts.sort] || sortMap.discount_desc;
