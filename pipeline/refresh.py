@@ -158,7 +158,23 @@ def main():
     print("[refresh] inicio %s (aplicar=%s)" % (inicio.isoformat(), aplicar))
 
     deals = publish.deals_publicadas()
-    print("[refresh] %d ofertas publicadas para reverificar" % len(deals))
+
+    # As mais VELHAS primeiro. A view vem ordenada por published_at, entao as
+    # antigas ficavam sempre no fim e algumas passaram um mes sem nova conferencia
+    # enquanto as recem-publicadas eram reconferidas a cada 2h.
+    def _idade(d):
+        t = d.get("verified_at") or d.get("published_at")
+        if not t:
+            return 1e9
+        try:
+            return (datetime.now(timezone.utc) -
+                    datetime.fromisoformat(str(t).replace("Z", "+00:00"))).total_seconds()
+        except (ValueError, TypeError):
+            return 1e9
+
+    deals = sorted(deals, key=_idade, reverse=True)
+    print("[refresh] %d ofertas publicadas para reverificar (mais antigas primeiro)"
+          % len(deals))
 
     contagem = {"manter": 0, "atualizar": 0, "retirar": 0}
     for i, d in enumerate(deals, 1):
