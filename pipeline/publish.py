@@ -32,6 +32,15 @@ def ensure_retailers(retailers):
     print("[publish] " + str(len(payload)) + " retailers garantidos")
 
 def upsert_deal(c, retailer_id, slug):
+    # price_was e discount_pct sao DERIVADOS do preco de lista que a loja
+    # informou. Sem gravar os dois, a oferta entra no ar com o desconto que
+    # estava no banco antes (foi assim que um jogo de $29.99 apareceu com
+    # "-90%"). O preco em si vem em deal_price_checks.
+    base = c.reference_price
+    pct = None
+    if base and base > 0 and c.offer_price and base > c.offer_price:
+        pct = int(round((1 - c.offer_price / base) * 100))
+
     payload = {
         "retailer_id": retailer_id,
         "slug": slug,
@@ -44,6 +53,8 @@ def upsert_deal(c, retailer_id, slug):
         "product_url": c.product_url,
         "affiliate_url": c.affiliate_url,
         "affiliate_program": ("affiliate" if c.affiliate_url else None),
+        "price_was": round(base, 2) if base else None,
+        "discount_pct": pct,
         "status": "published",
         "published_at": datetime.now(timezone.utc).isoformat(),
     }
@@ -62,7 +73,7 @@ def record_price_check(deal_id, c):
         "availability": "in_stock",
         "source_url": c.source_url or c.product_url,
         "checked_at": datetime.now(timezone.utc).isoformat(),
-        "evidence_note": "Pipeline automatizado ITAD",
+        "evidence_note": "Preco lido na propria loja",
     }
     _req("POST", "deal_price_checks", [payload])
 
