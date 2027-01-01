@@ -68,3 +68,42 @@ def record_price_check(deal_id, c):
 
 def log_run(stats):
     _req("POST", "pipeline_runs", [stats])
+
+# ---------------------------------------------------------------- reverificacao
+
+def deals_publicadas():
+    """Ofertas no ar, com o preco do check mais recente."""
+    return _req("GET", "deals_public", params="?select=*&order=published_at.desc")
+
+
+def atualizar_deal(deal_id, campos):
+    """Atualiza campos de uma oferta existente. Devolve True se gravou.
+
+    Nunca use para gravar preco: a tabela deals nao tem coluna de preco. O preco
+    vive em deal_price_checks (append-only) e a view deals_public le o mais
+    recente.
+    """
+    return _req("PATCH", "deals", campos, "?id=eq." + str(deal_id))
+
+
+def retirar_deal(deal_id, motivo=None):
+    """Tira a oferta do ar sem apagar o historico."""
+    campos = {"status": "withdrawn"}
+    return _req("PATCH", "deals", campos, "?id=eq." + str(deal_id))
+
+
+def record_price_check_deal(deal_id, loja, preco, disponibilidade, source_url):
+    """Grava um check vindo da reverificacao (fonte: a propria loja)."""
+    payload = {
+        "deal_id": deal_id,
+        "market": "US",
+        "currency": "USD",
+        "price_kind": "offer_price",
+        "price": round(float(preco), 2),
+        "availability": disponibilidade if disponibilidade in
+                        ("in_stock", "out_of_stock", "preorder", "region_limited") else "unknown",
+        "source_url": source_url,
+        "checked_at": datetime.now(timezone.utc).isoformat(),
+        "evidence_note": "Verificacao direta na loja (" + loja + ")",
+    }
+    return _req("POST", "deal_price_checks", [payload])
