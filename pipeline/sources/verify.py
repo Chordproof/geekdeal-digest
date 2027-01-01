@@ -148,6 +148,21 @@ def _preco_e_cheio_dom(html):
 
 # ---------- Fanatical ----------
 
+def og_imagem(html):
+    """Imagem de capa declarada pela propria pagina (og:image).
+
+    A Fanatical e a Epic nao tem API publica de catalogo, mas todo produto
+    declara og:image no HTML. Custa zero requisicao extra: a pagina ja foi baixada
+    para ler o preco.
+    """
+    if not html:
+        return None
+    m = re.search(r'<meta[^>]+property=["\']og:image["\'][^>]+content=["\']([^"\']+)', html)
+    if not m:
+        m = re.search(r'<meta[^>]+content=["\']([^"\']+)["\'][^>]+property=["\']og:image', html)
+    return m.group(1) if m else None
+
+
 def fanatical(slug):
     """Preco Fanatical pelo JSON-LD + bloco de preco do DOM renderizado."""
     url = "https://www.fanatical.com/en/game/%s" % slug
@@ -164,6 +179,23 @@ def fanatical(slug):
     if preco_dom is not None and abs(preco_dom - preco) < 0.02:
         preco = preco_dom
     return preco, cheio, ("in_stock" if "InStock" in disp else "unknown"), url
+
+
+def fanatical_capa(slug):
+    """So a og:image do jogo. Uma requisicao, sem abrir navegador.
+
+    A og:image vem no HTML cru (o React nao a reescreve), entao basta baixar o
+    inicio da pagina. Chamada so para as ofertas que passaram no piso de
+    desconto, nunca para o sitemap inteiro.
+    """
+    url = "https://www.fanatical.com/en/game/%s" % slug
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": UA})
+        with urllib.request.urlopen(req, timeout=20) as r:
+            html = r.read(200000).decode("utf-8", "replace")
+        return og_imagem(html)
+    except Exception:
+        return None
 
 
 # ---------- Humble ----------
