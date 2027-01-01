@@ -1,0 +1,18 @@
+from __future__ import annotations
+from dataclasses import dataclass
+
+@dataclass
+class Candidate:
+    title: str
+    store_slug: str
+    product_url: str
+    offer_price: float
+    reference_price: float | None
+    currency: str
+    market: str
+    category: str = "other"
+    item_condition: str = "new"
+    metacritic: int | None = None
+    affiliate_url: str | None = None
+    source_url: str = ""
+    image_url: str | None = None
