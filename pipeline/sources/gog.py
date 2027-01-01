@@ -1,3 +1,14 @@
+"""GOG - descoberta pela catalog API oficial.
+
+A API ja devolve tudo o que precisamos numa paginacao so:
+  finalMoney.amount  -> preco atual
+  baseMoney.amount   -> preco cheio
+  slug               -> identificador do jogo na loja
+  coverVertical      -> capa do jogo (600x800)
+
+Pedimos ordenado por desconto decrescente, que e' o piso editorial da casa.
+Nenhum dado passa por terceiro.
+"""
 from __future__ import annotations
 
 import json
