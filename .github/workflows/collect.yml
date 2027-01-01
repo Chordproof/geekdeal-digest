@@ -1,4 +1,4 @@
-ame: Collect deals
+name: Collect deals
 # Duas rotinas no mesmo workflow:
 #   collect  - descobre ofertas novas (a cada 6 horas, como antes)
 #   refresh  - reconfere o preco das ofertas JA publicadas (a cada 2 horas)
