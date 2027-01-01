@@ -1,33 +1,61 @@
-import os
-import time
-import urllib.request
+from __future__ import annotations
 import json
-import sys
+import urllib.request
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+API = ("https://store-site-backend-static.ak.epicgames.com"
+       "/freeGamesPromotions?locale=en-US&country=US&allowCountries=US")
+USER_AGENT = "GeekDealDigest/1.0"
 
-STORE = "https://store-content-ipv4.ak.epicgames.com/api/en-US/content/products/"
-CACHE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "state", "epic_free_cache.json")
+def fetch():
+    req = urllib.request.Request(API, headers={"User-Agent": USER_AGENT})
+    with urllib.request.urlopen(req, timeout=25) as resp:
+        data = json.loads(resp.read().decode("utf-8"))
 
+    elements = (data.get("data", {})
+                    .get("Catalog", {})
+                    .get("searchStore", {})
+                    .get("elements", []))
 
-def _load_cache():
-    try:
-        with open(CACHE, "r", encoding="utf-8") as fh:
-            return json.load(fh)
-    except Exception:
-        return {}
+    print("[epic] " + str(len(elements)) + " itens na vitrine")
 
+    for el in elements:
+        promos = el.get("promotions") or {}
+        offers = promos.get("promotionalOffers") or []
+        if not offers:
+            continue
 
-def _save_cache(payload):
-    try:
-        os.makedirs(os.path.dirname(CACHE), exist_ok=True)
-        with open(CACHE, "w", encoding="utf-8") as fh:
-            json.dump(payload, fh)
-    except Exception as exc:
-        print("[epic_free] nao consegui gravar o cache: %s" % exc)
+        discount = 0
+        for group in offers:
+            for o in group.get("promotionalOffers", []):
+                discount = (o.get("discountSetting") or {}).get("discountPercentage", 0)
+                break
 
+        if discount != 0:
+            continue
 
-def _get_json(url):
-    req = urllib.request.Request(url, headers={"User-Agent": "geekdeal-digest/1.0"})
-    with urllib.request.urlopen(req, timeout=30) as resp:
-        return json.loads(resp.read().decode("utf-8"))
+        title = (el.get("title") or "").strip()
+        if not title:
+            continue
+
+        slug = el.get("productSlug") or el.get("urlSlug") or ""
+        if not slug:
+            continue
+
+        url = "https://store.epicgames.com/en-US/p/" + slug
+
+        # A Epic entrega o jogo gratuito com preco zero de verdade. O 0.01 que
+        # estava aqui era so um jeito de driblar a coluna numeric que nao aceita
+        # nulo; o efeito era o site anunciar "$0.01" num jogo de graca.
+        yield {
+            "title": title,
+            "store_slug": "epic",
+            "product_url": url,
+            "offer_price": 0.0,
+            "reference_price": 0.0,
+            "currency": "USD",
+            "market": "US",
+            "metacritic": None,
+            "source": "epic_free",
+            "source_url": url,
+            "is_free": True,
+        }
