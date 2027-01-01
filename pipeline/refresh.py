@@ -12,8 +12,8 @@ O que faz, para cada oferta publicada:
   5. retira a oferta se a pagina morreu, se o preco subiu ao ponto de o
      desconto cair abaixo do piso, ou se ficou mais de MAX_IDADE_HORAS sem
      uma verificacao confiavel
-  6. preenche o sinal de procura (demand_score) das ofertas que ja estavam
-     no ar antes da coluna existir
+  6. preenche a capa e o sinal de procura (demand_score) das ofertas que ja
+     estavam no ar antes de o pipeline capturar esses dois campos
 
 Regra editorial: e' melhor publicar menos ofertas do que publicar um preco
 errado. Oferta que nao pode ser verificada sai do ar.
@@ -82,6 +82,8 @@ def _produto(deal):
         return {"slug": derivado} if derivado else None
     if loja in ("fanatical", "humble"):
         return {"slug": _slug_do_produto(deal)}
+    if loja == "epic":
+        return {"slug": _slug_do_produto(deal)}
     return None
 
 
@@ -123,6 +125,14 @@ def verificar(deal, aplicar=True):
                             % (int(idade), MAX_IDADE_HORAS))
         if aplicar:
             publish.record_price_check_deal(deal["id"], loja, preco, disp, url)
+        return saida
+
+    # Jogo gratuito (Epic) nao tem desconto a comparar: pct sai 0 e a oferta
+    # seria retirada pelo piso. O preco zero e' a oferta.
+    if preco <= 0.009:
+        saida.update(acao="manter", motivo="jogo gratuito")
+        if aplicar:
+            publish.record_price_check_deal(deal["id"], loja, 0.0, disp, url)
         return saida
 
     if pct < MIN_DISCOUNT_PCT:
@@ -179,6 +189,34 @@ def main():
     deals = sorted(deals, key=_idade, reverse=True)
     print("[refresh] %d ofertas publicadas para reverificar (mais antigas primeiro)"
           % len(deals))
+
+    # Ofertas publicadas antes das imagens existirem no pipeline. Sem esta
+    # passada, 59 das 73 ficariam para sempre com o card em branco.
+    try:
+        sem_imagem = [d for d in deals if not d.get("image_url")]
+        preenchidas = 0
+        for d in sem_imagem:
+            produto = _produto(d)
+            if produto is None:
+                continue
+            try:
+                url_img = verify.capa(d["retailer_slug"], produto)
+            except Exception:
+                url_img = None
+            if not url_img:
+                continue
+            if aplicar:
+                try:
+                    publish.atualizar_deal(d["id"], {"image_url": url_img})
+                    preenchidas += 1
+                except Exception:
+                    pass
+            else:
+                preenchidas += 1
+        print("[refresh] imagem: %d de %d ofertas sem capa receberam" %
+              (preenchidas, len(sem_imagem)))
+    except Exception as exc:
+        print("[refresh] imagem falhou: %s" % exc)
 
     # Sinal de procura para o catalogo que JA esta no ar. A coleta so grava
     # demanda nas ofertas que ela mesma insere ou atualiza; sem este passo as
