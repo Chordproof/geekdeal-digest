@@ -1,10 +1,13 @@
 name: Collect deals
 # Duas rotinas no mesmo workflow:
-#   collect  - descobre ofertas novas (a cada 6 horas, como antes)
-#   refresh  - reconfere o preco das ofertas JA publicadas (a cada 2 horas)
+#   coletar     - descobre ofertas novas nas proprias lojas (a cada 6 horas)
+#   reverificar - reconfere o preco das ofertas JA publicadas (a cada 2 horas)
 #
-# O 'refresh' nao existia. Sem ele o site publica e nao reconfere: foi assim que
-# uma base de 07/11 ficou 20 dias no ar com 19 de 30 precos errados.
+# Nenhuma das duas usa agregador. A descoberta vem do catalogo da GOG, da busca
+# da Steam e do sitemap da Fanatical; o preco vem sempre da pagina da loja.
+#
+# O cheapshark foi removido: ele mandava o visitante para cheapshark.com/redirect
+# e entregava preco que ninguem reconferia. Foi a fonte dos 19 preços errados.
 on:
   schedule:
     - cron: "0 */6 * * *"     # coleta
@@ -30,9 +33,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      # Fanatical e Humble so expoem preco depois que o JS roda.
-      # Sem navegador, essas duas lojas nao podem ser verificadas.
-      - name: Instalar Chromium (verificacao de preco no DOM)
+      # Fanatical so expoem preco depois que o JS roda.
+      - name: Instalar Chromium (preco no DOM renderizado)
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq chromium-browser || sudo apt-get install -y -qq chromium
@@ -43,8 +45,20 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           AFFILIATE_TAGS: ${{ secrets.AFFILIATE_TAGS }}
-          ITAD_API_KEY: ${{ secrets.ITAD_API_KEY }}
         run: python run.py
+      # O cursor da varredura da Fanatical precisa voltar para o repositorio,
+      # senao cada rodada comeca do zero e o catalogo nunca avanca.
+      - name: Guardar o cursor da varredura
+        if: github.event.inputs.job != 'refresh'
+        continue-on-error: true
+        run: |
+          if [ -f pipeline/state/fanatical_cursor.json ]; then
+            git config user.name "geekdeal-bot"
+            git config user.email "bot@geekdeal.local"
+            git add pipeline/state
+            git diff --staged --quiet || git commit -m "chore: cursor da varredura da Fanatical"
+            git push || true
+          fi
   reverificar:
     if: github.event_name == 'schedule' && github.event.schedule == '30 */2 * * *' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
@@ -55,7 +69,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Instalar Chromium (verificacao de preco no DOM)
+      - name: Instalar Chromium (preco no DOM renderizado)
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq chromium-browser || sudo apt-get install -y -qq chromium
