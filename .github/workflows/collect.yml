@@ -1,38 +1,68 @@
-name: Collect deals
-
+ame: Collect deals
+# Duas rotinas no mesmo workflow:
+#   collect  - descobre ofertas novas (a cada 6 horas, como antes)
+#   refresh  - reconfere o preco das ofertas JA publicadas (a cada 2 horas)
+#
+# O 'refresh' nao existia. Sem ele o site publica e nao reconfere: foi assim que
+# uma base de 07/11 ficou 20 dias no ar com 19 de 30 precos errados.
 on:
   schedule:
-    - cron: "0 */6 * * *"
+    - cron: "0 */6 * * *"     # coleta
+    - cron: "30 */2 * * *"    # reverificacao
   workflow_dispatch:
-
+    inputs:
+      job:
+        description: "Qual rotina rodar"
+        type: choice
+        options: [collect, refresh, ambos]
+        default: ambos
+concurrency:
+  group: geekdeal-data
+  cancel-in-progress: false
 jobs:
-  collect:
+  coletar:
+    if: github.event_name == 'schedule' && github.event.schedule == '0 */6 * * *' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup Python
-        uses: actions/setup-python@v5
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-
-      - name: Run pipeline
+      # Fanatical e Humble so expoem preco depois que o JS roda.
+      # Sem navegador, essas duas lojas nao podem ser verificadas.
+      - name: Instalar Chromium (verificacao de preco no DOM)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq chromium-browser || sudo apt-get install -y -qq chromium
+      - name: Coletar ofertas novas
+        if: github.event.inputs.job != 'refresh'
         working-directory: pipeline
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           AFFILIATE_TAGS: ${{ secrets.AFFILIATE_TAGS }}
+          ITAD_API_KEY: ${{ secrets.ITAD_API_KEY }}
         run: python run.py
-
-      - name: Commit audit log
-        continue-on-error: true
+  reverificar:
+    if: github.event_name == 'schedule' && github.event.schedule == '30 */2 * * *' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Instalar Chromium (verificacao de preco no DOM)
         run: |
-          mkdir -p data/raw
-          git config user.name "geekdeal-bot"
-          git config user.email "bot@geekdeal.local"
-          git add data/raw || true
-          git diff --staged --quiet || git commit -m "chore: audit log"
-          git push || true
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq chromium-browser || sudo apt-get install -y -qq chromium
+      - name: Reconferir precos publicados
+        if: github.event.inputs.job != 'collect'
+        working-directory: pipeline
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: python refresh.py
