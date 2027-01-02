@@ -1,14 +1,15 @@
 /* ============================================================
-   GeekDeal Digest - "Most wanted" + contagem real do catalogo
+   GeekDeal Digest - contagem real, "Most wanted" e destaque por procura
 
-   Roda DEPOIS de deals-render.js e nao o substitui, mas corrige um erro que o
-   initHomePage deixa na tela.
+   Roda DEPOIS de deals-render.js. Nao substitui o initHomePage; corrige o que
+   ele deixa na tela e acrescenta duas coisas.
 
-   1. CONTAGEM: o renderStats() da home conta as 30 ofertas que a grade
-      carregou e escreve esse numero em "deals verified". O catalogo tem 73.
-      Um visitante (ou o revisor de um programa de afiliado) ve "30 deals
-      verified" num site com 73 -- parece inconsistencia. Aqui a contagem vai
-      para o total real, vindo do mesmo endpoint que a pagina de deals usa.
+   1. CONTAGEM: renderStats() da home conta as 30 ofertas que a grade carregou
+      e escreve esse numero em "deals verified". O catalogo tem 73.
+      Duas chamadas concorrentes escrevem no mesmo elemento (o renderStats da
+      home e esta), e a que responde por ultimo vence. Por isso aqui o valor e'
+      reaplicado por um MutationObserver: qualquer escrita no elemento volta a
+      ser o total real do catalogo.
 
    2. "MOST WANTED": secao com os jogos que tem gente jogando agora.
       Busca a propria lista ordenada por demand_score: com as 30 da grade
@@ -30,6 +31,9 @@
   var MIN_PRICE = 4;       // abaixo disso e' jogo de troco, nao "most wanted"
   var FRESH_HOURS = 72;    // o preco tem que ter sido conferido recentemente
   var MAX_WANTED = 6;
+
+  var totalReal = null;    // total do catalogo, quando a API responde
+  var observando = false;
 
   function g() { return window.GeekDeal; }
 
@@ -54,11 +58,31 @@
 
   // A home mostra 30 ofertas na grade, mas o catalogo e' maior. O numero em
   // "deals verified" tem que ser o do catalogo, nao o da grade.
+  function aplicarTotal(el) {
+    if (totalReal && el.textContent !== String(totalReal)) {
+      el.textContent = String(totalReal);
+    }
+  }
+
   function corrigirContagem() {
     var el = document.getElementById("stat-deals");
     if (!el || !g()) return;
+
+    // Se outra rotina escrever no elemento (o renderStats da home faz isso),
+    // reaplicamos o total. Sem isso, a ultima escrita vence e o site mostra 30.
+    if (!observando && window.MutationObserver) {
+      observando = true;
+      new MutationObserver(function () { aplicarTotal(el); })
+        .observe(el, { childList: true, characterData: true, subtree: true });
+    }
+
+    if (totalReal) { aplicarTotal(el); return; }
+
     g().getStats().then(function (s) {
-      if (s && s.totalDeals) el.textContent = String(s.totalDeals);
+      if (s && s.totalDeals) {
+        totalReal = s.totalDeals;
+        aplicarTotal(el);
+      }
     }).catch(function () { /* mantem o numero que ja estava */ });
   }
 
